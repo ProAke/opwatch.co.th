@@ -1,3 +1,5 @@
+import { isShopeeOnlyCatalogEnabled, isStorefrontProductVisible } from '../../utils/catalog-visibility'
+
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
   const customerName = String(body?.customerName || 'ผู้ใช้งานจริง').trim()
@@ -7,10 +9,16 @@ export default defineEventHandler(async (event) => {
   }
 
   const store = useStore()
+  const shopeeOnlyCatalog = isShopeeOnlyCatalogEnabled()
+  const products = await store.all('products').catch(() => [])
   let productId = Number(body?.productId || 0)
   if (!productId) {
-    const firstProd = (await store.all('products').catch(() => []))[0]
-    productId = firstProd ? Number(firstProd.id) : 1
+    const firstProd = products.find((p: any) => isStorefrontProductVisible(p, shopeeOnlyCatalog))
+    productId = firstProd ? Number(firstProd.id) : 0
+  }
+  const selectedProduct = products.find((p: any) => Number(p.id) === productId)
+  if (!selectedProduct || !isStorefrontProductVisible(selectedProduct, shopeeOnlyCatalog)) {
+    throw createError({ statusCode: 400, statusMessage: 'กรุณาเลือกสินค้าที่เปิดแสดงในหน้าร้าน' })
   }
 
   const created = await store.create('reviews', {

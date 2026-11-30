@@ -5,8 +5,8 @@ const route = useRoute()
 const officeAuth = useOfficeAuth()
 const toast = useToast()
 const { load: refreshPublicSite } = useSite()
-const tab = ref<'company' | 'social' | 'promo' | 'ai' | 'workspace' | 'security'>(
-  route.query.tab === 'security' ? 'security' : 'company'
+const tab = ref<'company' | 'social' | 'catalog' | 'promo' | 'ai' | 'workspace' | 'security'>(
+  route.query.tab === 'security' ? 'security' : route.query.tab === 'catalog' ? 'catalog' : 'company'
 )
 
 const [{ data, refresh }, { data: dbAudit, refresh: refreshAudit }, { data: staffData, refresh: refreshStaff }] = await Promise.all([
@@ -32,6 +32,7 @@ const siteForm = reactive({
   facebookUrl: 'https://www.facebook.com/OPwatchThailand',
   tiktokUrl: 'https://www.tiktok.com/@opwatchthailand',
   shopeeUrl: 'https://shopee.co.th/opwatchthailand',
+  shopeeOnlyCatalog: true,
   chatEnabled: true,
   chatGreetingTh: 'สวัสดีครับ ยินดีต้อนรับสู่ OPWatch Boutique สอบถามรุ่นนาฬิกา คูปอง หรือเช็คสาขาใกล้บ้านได้เลยครับ',
   promoHomeEnabled: true,
@@ -259,17 +260,20 @@ useHead({ title: 'ตั้งค่าทั้งหมด (Unified Master Set
       <button type="button" class="erp-tab" :class="{ 'is-active': tab === 'social' }" @click="tab = 'social'">
         💬 2. โซเชียลมีเดีย &amp; ระบบแชท
       </button>
+      <button type="button" class="erp-tab" :class="{ 'is-active': tab === 'catalog' }" @click="tab = 'catalog'">
+        🛍 3. สินค้าออนไลน์ &amp; Shopee
+      </button>
       <button type="button" class="erp-tab" :class="{ 'is-active': tab === 'promo' }" @click="tab = 'promo'">
-        🎁 3. โปรโมชั่นหน้าแรก (3|4|6) &amp; บริการพิเศษ
+        🎁 4. โปรโมชั่นหน้าแรก (3|4|6) &amp; บริการพิเศษ
       </button>
       <button type="button" class="erp-tab" :class="{ 'is-active': tab === 'ai' }" @click="tab = 'ai'">
-        ✨ 4. ตั้งค่า AI Engine &amp; API Key
+        ✨ 5. ตั้งค่า AI Engine &amp; API Key
       </button>
       <button type="button" class="erp-tab" :class="{ 'is-active': tab === 'workspace' }" @click="tab = 'workspace'">
-        🎨 5. ธีมสีหลังบ้าน &amp; ฐานข้อมูลสด
+        🎨 6. ธีมสีหลังบ้าน &amp; ฐานข้อมูลสด
       </button>
       <button type="button" class="erp-tab" :class="{ 'is-active': tab === 'security' }" @click="tab = 'security'">
-        🔐 6. กำหนดรหัสผ่าน &amp; ความปลอดภัย
+        🔐 7. กำหนดรหัสผ่าน &amp; ความปลอดภัย
       </button>
     </div>
 
@@ -357,7 +361,27 @@ useHead({ title: 'ตั้งค่าทั้งหมด (Unified Master Set
       </div>
     </div>
 
-    <!-- TAB 3: HOMEPAGE PROMO GRID (3 | 4 | 6) & SERVICES -->
+    <!-- TAB 3: PUBLIC CATALOG SOURCE MODE -->
+    <div v-else-if="tab === 'catalog'" class="erp-panel">
+      <div class="erp-panel__title" style="margin-bottom:8px">การแสดงสินค้าในหน้าร้านออนไลน์</div>
+      <p class="muted" style="margin-bottom:18px;max-width:900px;line-height:1.7">
+        เมื่อเปิด ระบบจะแสดงและรับคำสั่งซื้อเฉพาะสินค้าที่มี item ID และลิงก์สินค้ารายชิ้นซึ่งตรงกับร้าน Shopee Official เท่านั้น สินค้าเดิมหรือสินค้าช่องทางอื่นจะถูกซ่อนจากหน้าร้านจนกว่าจะปิดโหมดนี้
+      </p>
+      <div class="erp-field" style="padding:16px;border:1px solid #e9ebf6;border-radius:12px;background:#fbfbfe">
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:15px;font-weight:700;color:#23264d">
+          <input v-model="siteForm.shopeeOnlyCatalog" type="checkbox" style="margin-top:3px" />
+          <span>เปิดโหมด “แสดงและขายเฉพาะสินค้า Shopee Official”</span>
+        </label>
+        <small class="muted" style="display:block;margin:8px 0 0 27px;line-height:1.6">
+          {{ siteForm.shopeeOnlyCatalog
+            ? 'สถานะปัจจุบัน: เปิด — สินค้าที่ไม่มีลิงก์ Shopee รายชิ้นที่ตรวจรูปแบบได้จะไม่แสดงและสั่งซื้อไม่ได้'
+            : 'สถานะปัจจุบัน: ปิด — สินค้า active ทั้งหมดกลับมาแสดงและสั่งซื้อได้ โดยสินค้าจาก Shopee จะถูกจัดลำดับก่อนเมื่อเลือกเรียงแบบ Shopee' }}
+        </small>
+      </div>
+      <p class="tiny muted" style="margin-top:12px">กด “บันทึกการตั้งค่าทั้งหมด” ด้านบนเพื่อให้การเปลี่ยนแปลงมีผล</p>
+    </div>
+
+    <!-- TAB 4: HOMEPAGE PROMO GRID (3 | 4 | 6) & SERVICES -->
     <div v-else-if="tab === 'promo'" class="erp-panel">
       <div class="erp-panel__title" style="margin-bottom:14px">การแสดงผลส่วนโปรโมชั่นหน้าแรก (ถัดจากโลโก้ 3 แบรนด์)</div>
       <div class="erp-form-grid erp-form-grid--3">

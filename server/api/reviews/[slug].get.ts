@@ -1,7 +1,9 @@
 import { ensureCatalogReady } from '../../utils/seed'
+import { isShopeeOnlyCatalogEnabled, isStorefrontProductVisible } from '../../utils/catalog-visibility'
 
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug') || ''
+  const shopeeOnlyCatalog = isShopeeOnlyCatalogEnabled()
   const store = useStore()
   await ensureCatalogReady(store)
 
@@ -21,24 +23,28 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'ไม่พบบทความหรือรีวิวสินค้าที่ค้นหา' })
   }
 
+  const visibleProducts = allProducts.filter((p: any) => isStorefrontProductVisible(p, shopeeOnlyCatalog))
   const productMap = new Map<number, any>()
-  for (const p of allProducts) productMap.set(Number(p.id), p)
+  for (const p of visibleProducts) productMap.set(Number(p.id), p)
 
   const explicitIds: number[] = Array.isArray(article.productIds)
-    ? article.productIds.map((id: any) => Number(id)).filter((id: number) => id > 0)
+    ? article.productIds.map((id: any) => Number(id))
     : []
+  if (shopeeOnlyCatalog && explicitIds.length && !explicitIds.every((id) => productMap.has(id))) {
+    throw createError({ statusCode: 404, statusMessage: 'ไม่พบบทความหรือรีวิวสินค้าที่ค้นหา' })
+  }
 
   let products = explicitIds
     .map((id) => productMap.get(id))
     .filter((p) => p && p.status === 'active')
 
   if (!products.length && article.brandSlug) {
-    products = allProducts
-      .filter((p: any) => p.status === 'active' && p.brand === article.brandSlug)
+    products = visibleProducts
+      .filter((p: any) => p.brand === article.brandSlug)
       .slice(0, 4)
   }
   if (!products.length) {
-    products = allProducts.filter((p: any) => p.status === 'active').slice(0, 4)
+    products = visibleProducts.slice(0, 4)
   }
 
   const linkedSet = new Set(products.map((p: any) => Number(p.id)))
@@ -56,7 +62,7 @@ export default defineEventHandler(async (event) => {
 
   if (!customerReviews.length) {
     customerReviews = allReviews
-      .filter((r: any) => r.status === 'approved')
+      .filter((r: any) => r.status === 'approved' && (!shopeeOnlyCatalog || productMap.has(Number(r.productId))))
       .slice(0, 4)
       .map((r: any) => {
         const prod = productMap.get(Number(r.productId))
@@ -70,7 +76,14 @@ export default defineEventHandler(async (event) => {
   }
 
   const relatedArticles = allPages
-    .filter((p: any) => p.pageType === 'article_review' && p.status !== 'draft' && p.slug !== article.slug)
+    .filter((p: any) => {
+      if (p.pageType !== 'article_review' || p.status === 'draft' || p.slug === article.slug) return false
+      if (!shopeeOnlyCatalog || !Array.isArray(p.productIds) || !p.productIds.length) return true
+      return p.productIds.every((id: any) => productMap.has(Number(id)))
+    })
+    .map((p: any) => shopeeOnlyCatalog && Array.isArray(p.productIds)
+      ? { ...p, productIds: p.productIds.map(Number) }
+      : p)
     .sort((a: any, b: any) => {
       const sameBrandA = a.brandSlug && a.brandSlug === article.brandSlug ? 0 : 1
       const sameBrandB = b.brandSlug && b.brandSlug === article.brandSlug ? 0 : 1
@@ -79,7 +92,9 @@ export default defineEventHandler(async (event) => {
     .slice(0, 3)
 
   return {
-    article,
+    article: shopeeOnlyCatalog && Array.isArray(article.productIds)
+      ? { ...article, productIds: explicitIds }
+      : article,
     products,
     customerReviews,
     relatedArticles

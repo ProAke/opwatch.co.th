@@ -33,6 +33,7 @@ export interface SiteSettings {
   promoHomeEnabled?: boolean
   promoHomeColumns?: 3 | 4 | 6
   promoHomeLimit?: number
+  shopeeOnlyCatalog?: boolean
 }
 
 export interface Category {
@@ -90,7 +91,8 @@ const DEFAULT_SITE: SiteSettings = {
   defaultLocale: 'th',
   announcement: '',
   shippingFee: 0,
-  freeShippingThreshold: 0
+  freeShippingThreshold: 0,
+  shopeeOnlyCatalog: true
 }
 
 export const useSite = () => {

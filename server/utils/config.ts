@@ -40,6 +40,8 @@ export interface SiteConfigBlock {
   promoHomeEnabled?: boolean
   promoHomeColumns?: 3 | 4 | 6
   promoHomeLimit?: number
+  /** When enabled, only active products linked to a matching official Shopee item URL are public/sellable. */
+  shopeeOnlyCatalog?: boolean
   // MNG ERP Office Theme & Studio Preferences
   erpThemeColor?: string
   autoImageEnhance?: boolean
@@ -117,6 +119,7 @@ export const DEFAULT_SITE_EXTRAS: Partial<SiteConfigBlock> = {
   promoHomeEnabled: true,
   promoHomeColumns: 4,
   promoHomeLimit: 8,
+  shopeeOnlyCatalog: true,
   erpThemeColor: '#6C5CE7',
   autoImageEnhance: true,
   driveFolder: 'https://drive.google.com/drive/u/0/my-drive',

@@ -1,6 +1,8 @@
 import { ensureCatalogReady } from '../../utils/seed'
+import { isShopeeOnlyCatalogEnabled, isStorefrontProductVisible } from '../../utils/catalog-visibility'
 
 export default defineEventHandler(async (event) => {
+  const shopeeOnlyCatalog = isShopeeOnlyCatalogEnabled()
   const store = useStore()
   await ensureCatalogReady(store)
   const q = getQuery(event)
@@ -15,15 +17,26 @@ export default defineEventHandler(async (event) => {
     store.all('reviews').catch(() => [])
   ])
 
+  const visibleProducts = allProducts.filter((p: any) => isStorefrontProductVisible(p, shopeeOnlyCatalog))
   const productMap = new Map<number, any>()
-  for (const p of allProducts) {
+  for (const p of visibleProducts) {
     productMap.set(Number(p.id), p)
   }
 
-  const heroPage = allPages.find((p: any) => p.slug === 'site-reviews') || null
+  const heroPageCandidate = allPages.find((p: any) => p.slug === 'site-reviews') || null
+  const heroPageIds = Array.isArray(heroPageCandidate?.productIds) ? heroPageCandidate.productIds.map(Number) : []
+  const heroPage = heroPageCandidate && (!shopeeOnlyCatalog || !heroPageIds.length || heroPageIds.every((id) => productMap.has(id)))
+    ? (shopeeOnlyCatalog && Array.isArray(heroPageCandidate.productIds)
+        ? { ...heroPageCandidate, productIds: heroPageIds }
+        : heroPageCandidate)
+    : null
 
   let articles = allPages
-    .filter((p: any) => p.pageType === 'article_review' && p.status !== 'draft')
+    .filter((p: any) => {
+      if (p.pageType !== 'article_review' || p.status === 'draft') return false
+      if (!shopeeOnlyCatalog || !Array.isArray(p.productIds) || !p.productIds.length) return true
+      return p.productIds.every((id: any) => productMap.has(Number(id)))
+    })
     .sort((a: any, b: any) => Number(a.sortOrder || 99) - Number(b.sortOrder || 99) || Number(b.id || 0) - Number(a.id || 0))
     .map((p: any) => {
       const ids = Array.isArray(p.productIds) ? p.productIds.map((id: any) => Number(id)) : []
@@ -31,6 +44,7 @@ export default defineEventHandler(async (event) => {
       const primaryProduct = linked[0] || null
       return {
         ...p,
+        ...(shopeeOnlyCatalog ? { productIds: linked.map((item: any) => Number(item.id)) } : {}),
         linkedCount: linked.length,
         primaryProduct: primaryProduct
           ? {
@@ -63,7 +77,7 @@ export default defineEventHandler(async (event) => {
   }
 
   let customerReviews = allReviews
-    .filter((r: any) => r.status === 'approved')
+    .filter((r: any) => r.status === 'approved' && (!shopeeOnlyCatalog || productMap.has(Number(r.productId))))
     .sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || Number(b.id) - Number(a.id))
     .map((r: any) => {
       const prod = productMap.get(Number(r.productId))
@@ -98,8 +112,7 @@ export default defineEventHandler(async (event) => {
     heroPage,
     articles,
     customerReviews,
-    featuredProducts: allProducts
-      .filter((p: any) => p.status === 'active')
+    featuredProducts: visibleProducts
       .slice(0, 24)
       .map((p: any) => ({
         id: p.id,

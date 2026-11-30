@@ -1,4 +1,6 @@
 import { ensureCatalogReady } from '../../utils/seed'
+import { hasShopeeOfficialProductLink } from '../../utils/shopee'
+import { isShopeeOnlyCatalogEnabled } from '../../utils/catalog-visibility'
 
 const BRAND_ALIASES: Record<string, string> = {
   olympinus: 'olympianus',
@@ -14,6 +16,7 @@ const BRAND_ALIASES: Record<string, string> = {
 export default defineEventHandler(async (event) => {
   const rawSlug = String(getRouterParam(event, 'slug') || '').trim().toLowerCase()
   const canonicalSlug = BRAND_ALIASES[rawSlug] || rawSlug
+  const shopeeOnlyCatalog = isShopeeOnlyCatalogEnabled()
   const store = useStore()
   await ensureCatalogReady(store)
 
@@ -33,7 +36,10 @@ export default defineEventHandler(async (event) => {
   ])
 
   const catById = new Map(allCategories.map((c) => [Number(c.id), c]))
-  const products = rawProducts.map((p) => {
+  const visibleProducts = shopeeOnlyCatalog
+    ? rawProducts.filter((p) => hasShopeeOfficialProductLink(p))
+    : rawProducts
+  const products: Record<string, any>[] = visibleProducts.map((p) => {
     const badges = Array.isArray(p.badges) ? p.badges : []
     const catObj = p.categoryId ? catById.get(Number(p.categoryId)) || null : null
     const original = Number(p.originalPrice ?? p.priceCompare)
@@ -42,6 +48,7 @@ export default defineEventHandler(async (event) => {
     return {
       ...p,
       badges,
+      shopeeLinked: hasShopeeOfficialProductLink(p),
       brand,
       brandName: brand.name,
       brandSlug: brand.slug,
@@ -60,9 +67,11 @@ export default defineEventHandler(async (event) => {
   const campaigns = (await store.find('campaigns', { orderBy: 'sortOrder', orderDir: 'asc' }))
     .filter((c) => c.active !== false && c.type === 'brand-day' && Number(c.brandId) === Number(brand.id))
 
-  // Load Brand Gate CMS node + Series Story child pages from Tree CMS (`pages`)
-  const allPublishedPages = (await store.find('pages', { orderBy: 'sortOrder', orderDir: 'asc' }))
-    .filter((pg) => pg.status !== 'draft')
+  // CMS brand/series stories can contain unstructured legacy watch details;
+  // leave them off the public brand payload while Shopee-only mode is enabled.
+  const allPublishedPages = shopeeOnlyCatalog
+    ? []
+    : (await store.find('pages', { orderBy: 'sortOrder', orderDir: 'asc' })).filter((pg) => pg.status !== 'draft')
   const brandGate = allPublishedPages.find(
     (pg) => pg.pageType === 'brand_gate' && String(pg.brandSlug || '').toLowerCase() === String(brand.slug).toLowerCase()
   ) || null
@@ -83,6 +92,7 @@ export default defineEventHandler(async (event) => {
 
   return {
     brand,
+    shopeeOnlyCatalog,
     products,
     total: products.length,
     subcategories,

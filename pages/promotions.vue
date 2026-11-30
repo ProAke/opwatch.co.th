@@ -122,7 +122,7 @@ useHead(() => ({
             :to="localePath(`/pages/${ps.slug}`)"
             style="display:flex;flex-direction:column;border-radius:16px;overflow:hidden;border:1px solid #e4e8f3;background:#ffffff;text-decoration:none;color:inherit;box-shadow:0 10px 26px rgba(18,25,60,0.06)"
           >
-            <img :src="ps.banner || '/images/op/hero-gold-stones.jpg'" :alt="ps.titleTh" style="width:100%;height:185px;object-fit:cover" loading="lazy" />
+            <img :src="ps.banner || '/images/logos/opwatch-logo-color.png'" :alt="ps.titleTh" style="width:100%;height:185px;object-fit:cover" loading="lazy" />
             <div style="padding:18px;display:flex;flex-direction:column;gap:6px;flex:1">
               <span style="font-size:11px;font-weight:700;letter-spacing:0.06em;color:#e11d48">{{ ps.heroEyebrow || 'PROMOTION STORY' }}</span>
               <h3 style="margin:0;font-size:18px;color:#141936">{{ locale === 'en' && ps.titleEn ? ps.titleEn : ps.titleTh || ps.title }}</h3>

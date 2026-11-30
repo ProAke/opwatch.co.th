@@ -233,7 +233,7 @@ useSeoMeta({
       <!-- Featured Spotlight Editorial -->
       <article v-if="spotlightArticle" class="rv-spotlight">
         <NuxtLink :to="localePath(`/reviews/${spotlightArticle.slug}`)" class="rv-spotlight-media">
-          <img :src="spotlightArticle.banner || '/images/op/banner-899832ags.jpg'" :alt="spotlightArticle.titleTh || spotlightArticle.title" />
+          <img :src="spotlightArticle.banner || '/images/logos/opwatch-logo-color.png'" :alt="spotlightArticle.titleTh || spotlightArticle.title" />
           <span class="rv-badge-float">
             ★ {{ spotlightArticle.styleConfig?.rating || '4.9' }} / 5.0 · {{ locale === 'en' ? 'EDITOR’S PICK' : 'บทความแนะนำอันดับ 1' }}
           </span>
@@ -284,7 +284,7 @@ useSeoMeta({
       <div v-if="gridArticles.length" class="rv-grid">
         <article v-for="art in gridArticles" :key="art.slug" class="rv-card">
           <NuxtLink :to="localePath(`/reviews/${art.slug}`)" class="rv-card-img">
-            <img :src="art.banner || '/images/op/hero-diver-dark.jpg'" :alt="art.titleTh || art.title" loading="lazy" />
+            <img :src="art.banner || '/images/logos/opwatch-logo-color.png'" :alt="art.titleTh || art.title" loading="lazy" />
             <span class="rv-card-score">★ {{ art.styleConfig?.rating || '4.9' }}</span>
           </NuxtLink>
 
