@@ -111,7 +111,7 @@ useHead(() => ({
     <section
       class="op-page-hero rvd-hero"
       :style="{
-        backgroundImage: `linear-gradient(125deg, rgba(12, 17, 54, 0.92), rgba(29, 32, 136, 0.82)), url('${article.banner || '/images/op/hero-diver-dark.jpg'}')`,
+        backgroundImage: `linear-gradient(125deg, rgba(12, 17, 54, 0.92), rgba(29, 32, 136, 0.82)), url('${article.banner || '/images/logos/opwatch-logo-color.png'}')`,
         backgroundSize: 'cover',
         backgroundPosition: 'center'
       }"
@@ -295,7 +295,7 @@ useHead(() => ({
             :to="localePath(`/reviews/${rel.slug}`)"
             class="rvd-rel-card"
           >
-            <img :src="rel.banner || '/images/op/hero-diver-dark.jpg'" :alt="rel.titleTh || rel.title" loading="lazy" />
+            <img :src="rel.banner || '/images/logos/opwatch-logo-color.png'" :alt="rel.titleTh || rel.title" loading="lazy" />
             <div>
               <span>★ {{ rel.styleConfig?.rating || '4.9' }}</span>
               <h3>{{ locale === 'en' && rel.titleEn ? rel.titleEn : rel.titleTh || rel.title }}</h3>

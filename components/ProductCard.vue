@@ -15,12 +15,12 @@ const title = computed(() =>
   locale.value === 'en' && props.product.nameEn ? props.product.nameEn : props.product.nameTh || props.product.nameEn || props.product.name
 )
 
-const FALLBACK_WATCH = '/images/op/watch-990-083-blue.png'
+const FALLBACK_IMAGE = '/images/logos/opwatch-emblem-color.png'
 
 const imageCandidates = computed<string[]>(() => {
   const imgs = Array.isArray(props.product.images) ? props.product.images.filter(Boolean) : []
   const list = props.product.image ? [props.product.image, ...imgs] : imgs
-  return Array.from(new Set([...list, FALLBACK_WATCH]))
+  return Array.from(new Set([...list, FALLBACK_IMAGE]))
 })
 
 const frontIdx = ref(0)
@@ -31,7 +31,7 @@ watch(() => props.product.slug || props.product.id, () => {
   hoverFailed.value = false
 })
 
-const primaryImg = computed(() => imageCandidates.value[frontIdx.value] || FALLBACK_WATCH)
+const primaryImg = computed(() => imageCandidates.value[frontIdx.value] || FALLBACK_IMAGE)
 
 const hoverImg = computed(() => {
   if (hoverFailed.value) return ''

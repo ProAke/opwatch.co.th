@@ -6,14 +6,20 @@ const reqFetch = useRequestFetch()
 const toast = useToast()
 
 const { data: homeData } = await useAsyncData('op-home-data', async () => {
-  const [prodRes, brandRes, promoRes] = await Promise.all([
-    reqFetch<{ items?: any[]; products?: any[]; total?: number }>('/api/products?source=shopee&sort=shopee&limit=24'),
+  const [prodRes, brandRes, promoRes, siteRes] = await Promise.all([
+    reqFetch<{ items?: any[]; products?: any[]; total?: number }>('/api/products?limit=500'),
     reqFetch<{ items?: any[]; brands?: any[] }>('/api/brands'),
-    reqFetch<any>('/api/promotions?home=1').catch(() => ({ items: [], promoProducts: [], coupons: [], promoHomeEnabled: true, promoHomeColumns: 4 }))
+    reqFetch<any>('/api/promotions?home=1').catch(() => ({ items: [], promoProducts: [], coupons: [], promoHomeEnabled: true, promoHomeColumns: 4 })),
+    reqFetch<any>('/api/site').catch(() => ({ site: { shopeeOnlyCatalog: true } }))
   ])
-  const shopeeProducts = prodRes?.items || prodRes?.products || []
+  const catalogProducts = prodRes?.items || prodRes?.products || []
   const allBrands = brandRes?.items || brandRes?.brands || []
-  return { shopeeProducts, allBrands, promoRes }
+  return {
+    catalogProducts,
+    allBrands,
+    promoRes,
+    shopeeOnlyCatalog: siteRes?.site?.shopeeOnlyCatalog !== false
+  }
 })
 
 const promoBanners = computed(() => homeData.value?.promoRes?.items || [])
@@ -44,149 +50,133 @@ function collectCoupon(code: string) {
   } catch {}
 }
 
-/* 1. Full-Viewport Hero Slides (exact olympianus.com Banner01 / Banner02 / Banner03) */
-const heroSlides = computed(() => [
-  {
-    image: '/images/op/hero-diver-dark.jpg',
-    code: '899832AGS',
-    subtitle: locale.value === 'th' ? 'Olympianus Automatic Diver · กระจกแซฟไฟร์แท้' : 'Olympianus Automatic Diver · Sapphire Crystal',
-    link: { path: localePath('/products/olympianus-899832ags-black') }
-  },
-  {
-    image: '/images/op/hero-ceramic-dark.jpg',
-    code: 'OGIVAL 1903',
-    subtitle: locale.value === 'th' ? 'Swiss Lucky Fish Haute Horlogerie · ครบ 177 รุ่นทางการ' : 'Swiss Lucky Fish Haute Horlogerie · 177 Official Models',
-    link: { path: localePath('/brands/ogival') }
-  },
-  {
-    image: '/images/op/hero-gold-stones.jpg',
-    code: '99141-71AGSK',
-    subtitle: locale.value === 'th' ? 'Olympianus Open-Heart Automatic · ครบ 222 รุ่นทางการ' : 'Olympianus Open-Heart Automatic · 222 Official Models',
-    link: { path: localePath('/brands/olympianus') }
+const visibleCatalogProducts = computed(() => {
+  const items = homeData.value?.catalogProducts || []
+  return items.filter((product: any) =>
+    product?.status === 'active' && (!homeData.value?.shopeeOnlyCatalog || product.shopeeLinked === true)
+  )
+})
+
+const productImage = (product: any) =>
+  String(product?.image || product?.images?.[0] || '/images/logos/opwatch-emblem-color.png')
+const localizedProductName = (product: any) =>
+  String(locale.value === 'en'
+    ? product?.nameEn || product?.name || product?.nameTh || ''
+    : product?.nameTh || product?.name || product?.nameEn || '')
+
+/* 1. Hero slides are built only from active public-catalog records. */
+const heroSlides = computed(() => {
+  const products = visibleCatalogProducts.value.slice(0, 3)
+  if (!products.length) {
+    return [{
+      image: '/images/logos/opwatch-logo-color.png',
+      code: 'OPWATCH',
+      subtitle: homeData.value?.shopeeOnlyCatalog
+        ? (locale.value === 'th' ? 'กำลังตรวจสอบรายการ Shopee Official ที่พร้อมแสดง' : 'Shopee Official listings are being checked for display')
+        : (locale.value === 'th' ? 'เลือกชมคอลเลกชันสินค้า active' : 'Browse the active product collection'),
+      link: { path: localePath('/products') }
+    }]
   }
-])
+  return products.map((product: any) => ({
+    image: productImage(product),
+    code: String(product.sku || 'OPWATCH'),
+    subtitle: localizedProductName(product),
+    link: product.slug ? { path: localePath(`/products/${product.slug}`) } : { path: localePath('/products') }
+  }))
+})
 
 const activeHero = ref(0)
 let heroTimer: ReturnType<typeof setInterval> | null = null
 
+watch(() => heroSlides.value.length, (length) => {
+  if (length > 0 && activeHero.value >= length) activeHero.value = 0
+})
+
 function nextHero() {
+  if (heroSlides.value.length <= 1) return
   activeHero.value = (activeHero.value + 1) % heroSlides.value.length
 }
 function prevHero() {
+  if (heroSlides.value.length <= 1) return
   activeHero.value = (activeHero.value - 1 + heroSlides.value.length) % heroSlides.value.length
 }
 
-/* 2. RECOMMEND — current Shopee Official feed, Olym Pianus prioritized */
-const recommendedProducts = computed(() => {
-  return (homeData.value?.shopeeProducts || [])
-    .filter((p: any) => p.shopeeLinked === true)
-    .slice(0, 6)
-})
+/* 2. RECOMMEND — active catalog products filtered server-side. */
+const recommendedProducts = computed(() => visibleCatalogProducts.value.slice(0, 6))
 
-/* 3. Full-Bleed 1000x1500 Portrait Carousel (exact 8 OP studio vertical frames) */
-const portraitFrames = [
-  { img: '/images/op/portrait-8934msk.jpg', model: '8934MSK', query: { q: '8934' } },
-  { img: '/images/op/portrait-82671m.jpg', model: '82671M', query: { q: '82671' } },
-  { img: '/images/op/portrait-99141agnsk.jpg', model: '99141-71AGSK', query: { q: '99141' } },
-  { img: '/images/op/portrait-8909amk.jpg', model: '890-09AMK', query: { q: '890-09' } },
-  { img: '/images/op/portrait-diver.jpg', model: '899832AGS', query: { q: '899832' } },
-  { img: '/images/op/openheart-stones.jpg', model: '990-163AMSK', query: { q: '990-163' } },
-  { img: '/images/op/square-diver-glow.jpg', model: '899831G1S', query: { q: '899831' } },
-  { img: '/images/op/square-gold-stones.jpg', model: '899833G1', query: { q: '899833' } }
-]
+/* 3. Portrait carousel uses actual public catalog images and names only. */
+const portraitFrames = computed(() => visibleCatalogProducts.value.slice(0, 8).map((product: any) => ({
+  img: productImage(product),
+  model: String(product.sku || localizedProductName(product) || 'OPWATCH'),
+  to: product.slug ? localePath(`/products/${product.slug}`) : localePath('/products'),
+  key: String(product.id || product.slug || product.sku)
+})))
 const portraitOffset = ref(0)
+watch(() => portraitFrames.value.length, (length) => {
+  portraitOffset.value = Math.min(portraitOffset.value, Math.max(0, length - 5))
+})
 function slidePortraits(dir: number) {
-  const maxStart = portraitFrames.length - 5
+  const maxStart = Math.max(0, portraitFrames.value.length - 5)
   portraitOffset.value = Math.max(0, Math.min(maxStart, portraitOffset.value + dir))
 }
 
-/* 5. Full-Bleed 1920x1280 Lifestyle Slider (Men / Lady / Sport) */
-const lifestyleSlides = computed(() => [
-  {
-    img: '/images/op/lifestyle-men.jpg',
-    tag: 'MEN COLLECTION',
-    title: locale.value === 'th' ? 'เรือนเวลาสุภาพบุรุษเหนือระดับ' : 'Refined Masculine Presence',
-    to: { path: localePath('/products'), query: { category: 'men-watches' } }
-  },
-  {
-    img: '/images/op/lifestyle-lady.jpg',
-    tag: 'LADIES COLLECTION',
-    title: locale.value === 'th' ? 'ความสง่างามเหนือกาลเวลาสำหรับสุภาพสตรี' : 'Graceful Brilliance on Every Wrist',
-    to: { path: localePath('/products'), query: { category: 'women-watches' } }
-  },
-  {
-    img: '/images/op/lifestyle-sport.jpg',
-    tag: 'SPORT & DIVER',
-    title: locale.value === 'th' ? 'สมรรถนะสปอร์ตผสานจิตวิญญาณโอลิมปิก' : 'Engineered for Dynamic Precision',
-    to: { path: localePath('/products'), query: { category: 'sport-watches' } }
-  }
-])
+/* 5. Lifestyle slider only features products from the current public catalog. */
+const lifestyleSlides = computed(() => {
+  const categories = [
+    { slug: 'men-watches', tag: 'MEN COLLECTION', title: locale.value === 'th' ? 'นาฬิกาผู้ชาย' : 'Men Watches' },
+    { slug: 'women-watches', tag: 'LADIES COLLECTION', title: locale.value === 'th' ? 'นาฬิกาผู้หญิง' : 'Ladies Watches' },
+    { slug: 'sport-watches', tag: 'SPORT & DIVER', title: locale.value === 'th' ? 'นาฬิกาสปอร์ต' : 'Sport Watches' }
+  ]
+  return categories.flatMap((category) => {
+    const product = visibleCatalogProducts.value.find((item: any) => item.categorySlug === category.slug)
+    if (!product) return []
+    return [{
+      img: productImage(product),
+      tag: category.tag,
+      title: localizedProductName(product) || category.title,
+      to: product.slug ? localePath(`/products/${product.slug}`) : localePath('/products')
+    }]
+  })
+})
 const activeLife = ref(0)
+watch(() => lifestyleSlides.value.length, (length) => {
+  if (length > 0 && activeLife.value >= length) activeLife.value = 0
+})
 function nextLife() {
+  if (lifestyleSlides.value.length <= 1) return
   activeLife.value = (activeLife.value + 1) % lifestyleSlides.value.length
 }
 function prevLife() {
+  if (lifestyleSlides.value.length <= 1) return
   activeLife.value = (activeLife.value - 1 + lifestyleSlides.value.length) % lifestyleSlides.value.length
 }
 
-/* 6. COLLECTIONS Interactive 6-Category Showcase (exact olympianus.com #ebebf1 + .IconTable) */
-const collectionEntries = computed(() => [
-  {
-    key: 'men',
-    en: 'Men Watch',
-    th: 'นาฬิกาผู้ชาย',
-    roman: 'I',
-    preview: '/images/op/watch-990-083-blue.png',
-    model: '990-083 · Royal Sapphire Dial',
-    query: { category: 'men-watches' }
-  },
-  {
-    key: 'ladies',
-    en: 'Ladies Watch',
-    th: 'นาฬิกาผู้หญิง',
-    roman: 'II',
-    preview: '/images/op/watch-990-45-lady.png',
-    model: '990-45LS · Crystal Sport-Luxury',
-    query: { category: 'women-watches' }
-  },
-  {
-    key: 'sport',
-    en: 'Sport Watch',
-    th: 'นาฬิกาสปอร์ต',
-    roman: 'III',
-    preview: '/images/op/watch-899831-green.png',
-    model: '899831 · Emerald Sport Bezel',
-    query: { category: 'sport-watches' }
-  },
-  {
-    key: 'classic',
-    en: 'Classic Watch',
-    th: 'นาฬิกาคลาสสิก',
-    roman: 'IV',
-    preview: '/images/op/watch-130-06-white.png',
-    model: '130-06 · Slim Classic Dress',
-    query: { category: 'classic-watches' }
-  },
-  {
-    key: 'couple',
-    en: 'Couple Watch',
-    th: 'นาฬิกาคู่รัก (His & Hers)',
-    roman: 'V',
-    preview: '/images/op/watch-990-163-black.png',
-    model: 'Ogival & Olympianus Pair Watches',
-    query: { category: 'couple-watches' }
-  },
-  {
-    key: 'jewelry',
-    en: 'Jewelry Watch',
-    th: 'นาฬิกาจิวเวลรี่เพชร & คามิลเลีย',
-    roman: 'VI',
-    preview: '/images/op/watch-82672-lady.png',
-    model: 'Ogival Camellia & Ceramic Series',
-    query: { category: 'women-jewelry' }
-  }
-])
+/* 6. Collection entries use products present in the active public catalog. */
+const collectionEntries = computed(() => {
+  const definitions = [
+    { key: 'men', en: 'Men Watch', th: 'นาฬิกาผู้ชาย', roman: 'I', category: 'men-watches' },
+    { key: 'ladies', en: 'Ladies Watch', th: 'นาฬิกาผู้หญิง', roman: 'II', category: 'women-watches' },
+    { key: 'sport', en: 'Sport Watch', th: 'นาฬิกาสปอร์ต', roman: 'III', category: 'sport-watches' },
+    { key: 'classic', en: 'Classic Watch', th: 'นาฬิกาคลาสสิก', roman: 'IV', category: 'classic-watches' },
+    { key: 'couple', en: 'Couple Watch', th: 'นาฬิกาคู่รัก (His & Hers)', roman: 'V', category: 'couple-watches' },
+    { key: 'jewelry', en: 'Jewelry Watch', th: 'นาฬิกาจิวเวลรี่เพชร & คามิลเลีย', roman: 'VI', category: 'women-jewelry' }
+  ]
+  return definitions.flatMap((definition) => {
+    const product = visibleCatalogProducts.value.find((item: any) => item.categorySlug === definition.category)
+    if (!product) return []
+    return [{
+      ...definition,
+      preview: productImage(product),
+      model: String(product.sku || localizedProductName(product) || definition.en),
+      query: { category: definition.category }
+    }]
+  })
+})
 const hoveredCollection = ref(0)
+watch(() => collectionEntries.value.length, (length) => {
+  if (length > 0 && hoveredCollection.value >= length) hoveredCollection.value = 0
+})
+const featuredCatalogProduct = computed(() => visibleCatalogProducts.value[0] || null)
 
 /* Three Official Watch Brands Distributed by บริษัท อินเตอร์ไทมส์ จำกัด */
 const brandCards = computed(() => [
@@ -226,7 +216,7 @@ function scrollToRecommend() {
 }
 
 onMounted(() => {
-  heroTimer = setInterval(nextHero, 6500)
+  if (heroSlides.value.length > 1) heroTimer = setInterval(nextHero, 6500)
 })
 onBeforeUnmount(() => {
   if (heroTimer) clearInterval(heroTimer)
@@ -250,12 +240,12 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Exact olympianus.com 60x60 Circular Outline Arrows (#fff -> bg #fff / #1d2088) -->
-      <button type="button" class="op-hero__arrow op-hero__arrow--prev" aria-label="Previous slide" @click="prevHero">
+      <button v-if="heroSlides.length > 1" type="button" class="op-hero__arrow op-hero__arrow--prev" aria-label="Previous slide" @click="prevHero">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
           <path d="m15 19-7-7 7-7" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
       </button>
-      <button type="button" class="op-hero__arrow op-hero__arrow--next" aria-label="Next slide" @click="nextHero">
+      <button v-if="heroSlides.length > 1" type="button" class="op-hero__arrow op-hero__arrow--next" aria-label="Next slide" @click="nextHero">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
           <path d="m9 5 7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
@@ -436,11 +426,13 @@ onBeforeUnmount(() => {
         <div class="op-sec-head">
           <h2 class="op-sec-title">RECOMMEND</h2>
           <p class="op-sec-sub">
-            {{
-              locale === 'th'
-                ? 'คัดสรรสินค้าที่มีลิงก์รายการโดยตรงจากร้าน Shopee Official ของ OPWatch Thailand และจัด Olym Pianus ไว้ก่อน'
-                : 'OPWatch Thailand listings with direct Shopee Official product links, with Olym Pianus prioritized.'
-            }}
+            {{ homeData?.shopeeOnlyCatalog
+              ? (locale === 'th'
+                ? 'แสดงเฉพาะสินค้าที่มีลิงก์รายการโดยตรงจาก Shopee Official โดยจัด Olym Pianus ไว้ก่อน'
+                : 'Only products with direct Shopee Official listing links are shown, with Olym Pianus prioritized.')
+              : (locale === 'th'
+                ? 'แสดงสินค้า active ทั้งหมดตามลำดับแค็ตตาล็อกหน้าร้าน'
+                : 'All active storefront products are visible in catalog order.') }}
           </p>
         </div>
 
@@ -452,7 +444,9 @@ onBeforeUnmount(() => {
           />
         </div>
         <div v-else class="center" style="padding:28px;background:#ffffff;border:1px solid var(--sand)">
-          <p class="muted">{{ locale === 'th' ? 'ขณะนี้ไม่มีรายการ Shopee Official ที่มีลิงก์สินค้ารายชิ้นพร้อมแสดง' : 'No Shopee Official product links are currently available to display.' }}</p>
+          <p class="muted">{{ homeData?.shopeeOnlyCatalog
+            ? (locale === 'th' ? 'ขณะนี้ไม่มีรายการที่มีลิงก์สินค้า Shopee Official รายชิ้นพร้อมแสดง' : 'No direct Shopee Official product links are currently available.')
+            : (locale === 'th' ? 'ขณะนี้ไม่มีสินค้า active พร้อมแสดง' : 'No active products are currently available.') }}</p>
           <a class="btn btn--ghost btn--sm" href="https://shopee.co.th/opwatchthailand" target="_blank" rel="noopener noreferrer">{{ locale === 'th' ? 'ไปที่ร้าน OPWatch Thailand บน Shopee →' : 'Visit OPWatch Thailand on Shopee →' }}</a>
         </div>
 
@@ -467,8 +461,9 @@ onBeforeUnmount(() => {
     <!-- =====================================================================
          SECTION 3: FULL-BLEED 1000x1500 PORTRAIT STRIP CAROUSEL
          ===================================================================== -->
-    <section class="op-portraits" aria-label="Timepiece Gallery">
+    <section v-if="portraitFrames.length" class="op-portraits" aria-label="Timepiece Gallery">
       <button
+        v-if="portraitFrames.length > 5"
         type="button"
         class="op-portraits__nav op-portraits__nav--prev"
         :disabled="portraitOffset === 0"
@@ -485,8 +480,8 @@ onBeforeUnmount(() => {
         >
           <NuxtLink
             v-for="frame in portraitFrames"
-            :key="frame.img"
-            :to="{ path: localePath('/products'), query: frame.query }"
+            :key="frame.key"
+            :to="frame.to"
             class="op-portraits__item"
           >
             <img :src="frame.img" :alt="frame.model" loading="lazy" />
@@ -498,6 +493,7 @@ onBeforeUnmount(() => {
       </div>
 
       <button
+        v-if="portraitFrames.length > 5"
         type="button"
         class="op-portraits__nav op-portraits__nav--next"
         :disabled="portraitOffset >= portraitFrames.length - 5"
@@ -509,29 +505,26 @@ onBeforeUnmount(() => {
     </section>
 
     <!-- =====================================================================
-         SECTION 4: FULL-WIDTH LUMINOUS FEATURE BANNER (899832AGS)
+         SECTION 4: CATALOG PRODUCT FEATURE BANNER
          ===================================================================== -->
-    <section class="op-feature-banner">
-      <img src="/images/op/banner-899832ags.jpg" alt="Olym Pianus Luminous Bezel 899832AGS" class="op-feature-banner__img" loading="lazy" />
+    <section v-if="featuredCatalogProduct" class="op-feature-banner">
+      <img :src="productImage(featuredCatalogProduct)" :alt="localizedProductName(featuredCatalogProduct)" class="op-feature-banner__img" loading="lazy" />
       <div class="op-feature-banner__overlay">
         <div class="container op-feature-banner__content">
-          <p class="op-feature-banner__eyebrow">LUMINOUS PRECISION · SAPPHIRE CRYSTAL</p>
-          <h2>
-            {{
-              locale === 'th'
-                ? 'เปล่งประกายชัดเจนในทุกมิติแห่งเวลา'
-                : 'Crafted to Radiate Through Every Hour'
-            }}
-          </h2>
-          <p>
-            {{
-              locale === 'th'
-                ? 'พรายน้ำสว่างคมชัด ขอบเซรามิกหมุนได้ทิศทางเดียว และกระจกแซฟไฟร์แท้ป้องกันรอยขีดข่วน'
-                : 'High-luminosity markers, unidirectional diver bezel, and scratch-resistant sapphire crystal.'
-            }}
+          <p class="op-feature-banner__eyebrow">
+            {{ homeData?.shopeeOnlyCatalog ? 'SHOPEE OFFICIAL LISTING' : 'ACTIVE CATALOG PRODUCT' }}
           </p>
-          <NuxtLink :to="{ path: localePath('/products'), query: { category: 'sport-watches' } }" class="btn btn--ghost-light">
-            {{ locale === 'th' ? 'สำรวจคอลเลกชันสปอร์ต' : 'Explore Sport Watches' }}
+          <h2>{{ localizedProductName(featuredCatalogProduct) || featuredCatalogProduct.sku || 'OPWATCH' }}</h2>
+          <p>
+            {{ homeData?.shopeeOnlyCatalog
+              ? (locale === 'th' ? 'รายการที่มีลิงก์สินค้า Shopee Official รายชิ้น' : 'Product with a direct Shopee Official item link')
+              : (locale === 'th' ? 'ดูข้อมูลสินค้าตามรายการที่เปิดใช้งานในหน้าร้าน' : 'View details from the active storefront catalog') }}
+          </p>
+          <NuxtLink
+            :to="featuredCatalogProduct.slug ? localePath(`/products/${featuredCatalogProduct.slug}`) : localePath('/products')"
+            class="btn btn--ghost-light"
+          >
+            {{ locale === 'th' ? 'ดูรายละเอียดสินค้า' : 'View Product' }}
           </NuxtLink>
         </div>
       </div>
@@ -540,7 +533,7 @@ onBeforeUnmount(() => {
     <!-- =====================================================================
          SECTION 5: FULL-BLEED 1920x1280 LIFESTYLE SLIDER (Men / Lady / Sport)
          ===================================================================== -->
-    <section class="op-lifestyle">
+    <section v-if="lifestyleSlides.length" class="op-lifestyle">
       <div
         v-for="(slide, idx) in lifestyleSlides"
         :key="slide.img"
@@ -558,10 +551,10 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <button type="button" class="op-lifestyle__arrow op-lifestyle__arrow--prev" aria-label="Previous" @click="prevLife">‹</button>
-      <button type="button" class="op-lifestyle__arrow op-lifestyle__arrow--next" aria-label="Next" @click="nextLife">›</button>
+      <button v-if="lifestyleSlides.length > 1" type="button" class="op-lifestyle__arrow op-lifestyle__arrow--prev" aria-label="Previous" @click="prevLife">‹</button>
+      <button v-if="lifestyleSlides.length > 1" type="button" class="op-lifestyle__arrow op-lifestyle__arrow--next" aria-label="Next" @click="nextLife">›</button>
 
-      <div class="op-lifestyle__dots">
+      <div v-if="lifestyleSlides.length > 1" class="op-lifestyle__dots">
         <button
           v-for="(s, idx) in lifestyleSlides"
           :key="s.tag"
@@ -576,7 +569,7 @@ onBeforeUnmount(() => {
     <!-- =====================================================================
          SECTION 6: COLLECTIONS — Exact olympianus.com #ebebf1 + .IconTable
          ===================================================================== -->
-    <section class="section op-collections">
+    <section v-if="collectionEntries.length" class="section op-collections">
       <div class="container">
         <div class="op-sec-head">
           <h2 class="op-sec-title">COLLECTIONS</h2>
@@ -625,7 +618,7 @@ onBeforeUnmount(() => {
     </section>
 
     <!-- =====================================================================
-         SECTION 7: ASYMMETRIC BRAND STORY SPLIT (#f8f8f8 + 899833G1B_AD)
+         SECTION 7: ASYMMETRIC BRAND STORY SPLIT
          ===================================================================== -->
     <section class="op-story">
       <div class="op-story__text">
@@ -657,7 +650,11 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="op-story__poster">
-        <img src="/images/op/portrait-99141agnsk.jpg" alt="Olym Pianus Advertisement" loading="lazy" />
+        <img
+          :src="featuredCatalogProduct ? productImage(featuredCatalogProduct) : '/images/logos/opwatch-logo-color.png'"
+          :alt="featuredCatalogProduct ? localizedProductName(featuredCatalogProduct) : 'OPWatch Thailand'"
+          loading="lazy"
+        />
       </div>
     </section>
   </div>

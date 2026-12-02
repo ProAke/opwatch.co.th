@@ -41,7 +41,7 @@ const images = computed(() => {
   const list = Array.isArray(p.images) ? p.images.filter(Boolean) : []
   if (list.length) return list
   if (p.image) return p.hoverImage ? [p.image, p.hoverImage] : [p.image]
-  return ['/images/op/watch-990-083-blue.png']
+  return ['/images/logos/opwatch-emblem-color.png']
 })
 const activeImg = ref(0)
 const zoomOpen = ref(false)
@@ -294,7 +294,7 @@ function onDetailImgError(e: Event) {
   if (activeImg.value < images.value.length - 1) {
     activeImg.value += 1
   } else {
-    el.src = '/images/op/watch-990-083-blue.png'
+    el.src = '/images/logos/opwatch-emblem-color.png'
   }
 }
 
@@ -336,7 +336,7 @@ function variantLabel(v: any) {
 }
 function variantImage(v: any) {
   if (Array.isArray(v.images) && v.images[0]) return v.images[0]
-  return v.image || '/images/op/watch-990-083-blue.png'
+  return v.image || '/images/logos/opwatch-emblem-color.png'
 }
 
 // SEO + ASEO JSON-LD (Product + Offer + FAQPage)
@@ -446,7 +446,7 @@ useHead(() => {
                   :src="img"
                   :alt="`${title} ${idx + 1}`"
                   referrerpolicy="no-referrer"
-                  @error="(e: any) => { if (e?.target) e.target.src = '/images/op/watch-990-083-blue.png' }"
+                  @error="(e: any) => { if (e?.target) e.target.src = '/images/logos/opwatch-emblem-color.png' }"
                 />
               </button>
             </div>

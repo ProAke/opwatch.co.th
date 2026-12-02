@@ -50,7 +50,7 @@ const styleCfg = computed(() => ({
 }))
 
 const heroStyle = computed(() => {
-  const banner = page.value?.banner || '/images/op/hero-diver-dark.jpg'
+  const banner = page.value?.banner || '/images/logos/opwatch-logo-color.png'
   const op = Number(styleCfg.value.overlayOpacity)
   return {
     backgroundColor: styleCfg.value.bgColor,
@@ -168,7 +168,7 @@ useHead(() => {
               :to="localePath(ch.routePath || `/pages/${ch.slug}`)"
               class="op-cms__subcard"
             >
-              <img :src="ch.banner || '/images/op/hero-diver-dark.jpg'" :alt="ch.titleTh" />
+              <img :src="ch.banner || '/images/logos/opwatch-logo-color.png'" :alt="ch.titleTh" />
               <div class="op-cms__subcard-body">
                 <span>{{ ch.heroEyebrow || 'STORY' }}</span>
                 <h3>{{ locale === 'en' && ch.titleEn ? ch.titleEn : ch.titleTh || ch.title }}</h3>

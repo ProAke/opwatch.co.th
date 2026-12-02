@@ -10,57 +10,35 @@ useHead({
 const { data: campaignsRes } = await useAsyncData('op-news-campaigns', () =>
   reqFetch<{ items?: any[]; campaigns?: any[] }>('/api/campaigns')
 )
-
-const editorialStories = computed(() => [
-  {
-    id: 'story-899832',
-    date: '2026 · THAILAND OFFICIAL COLLECTION',
-    image: '/images/op/hero-diver-dark.jpg',
-    title: locale.value === 'th'
-      ? 'เปิดตัว Olympianus 899832AGS สปอร์ตไดเวอร์ขอบเซรามิกพรายน้ำสว่างพิเศษ'
-      : 'Introducing Olympianus 899832AGS Automatic Ceramic Bezel Diver',
-    excerpt: locale.value === 'th'
-      ? 'สัมผัสความสมบูรณ์แบบของนาฬิกาสปอร์ตออโตเมติกที่มาพร้อมกระจกแซฟไฟร์แท้พร้อมเลนส์ขยายวันที่ และพรายน้ำสว่างคมชัดในที่มืด'
-      : 'Engineered with a unidirectional ceramic bezel, cyclops sapphire crystal, and high-luminosity hands for effortless legibility.',
-    to: { path: localePath('/products/olympianus-899832ags-black') }
-  },
-  {
-    id: 'story-openheart',
-    date: '2026 · CRAFTSMANSHIP',
-    image: '/images/op/hero-gold-stones.jpg',
-    title: locale.value === 'th'
-      ? 'เสน่ห์หน้าปัด Open-Heart เผยจังหวะการทำงานของจักรกลออโตเมติกครบ 222 รุ่น'
-      : 'The Art of Open-Heart Horology: 99141 & 990 Mechanical Series',
-    excerpt: locale.value === 'th'
-      ? 'ชมความงดงามของบาลานซ์วีลที่เคลื่อนไหวอย่างเที่ยงตรงผ่านช่องหน้าปัด Open-Heart อันเป็นเอกลักษณ์ของ Olympianus'
-      : 'Peer directly into the oscillating balance wheel through a signature open-heart aperture framed in rose gold and steel.',
-    to: { path: localePath('/brands/olympianus') }
-  },
-  {
-    id: 'story-ladies',
-    date: '2026 · LADIES ELEGANCE',
-    image: '/images/op/lifestyle-lady.jpg',
-    title: locale.value === 'th'
-      ? 'คอลเลกชันสุภาพสตรีประดับคริสตัล เพชรแท้ และไฮเทคเซรามิก'
-      : 'Timeless Grace: Ladies Diamond, Ceramic & Crystal Timepieces',
-    excerpt: locale.value === 'th'
-      ? 'เรือนเวลาขนาดกะทัดรัดที่ออกแบบมาเพื่อข้อมือสุภาพสตรีชาวไทย โดดเด่นด้วยกระจกแซฟไฟร์แท้และตัวเรือนบางสง่างาม'
-      : 'Delicate proportions meet scratch-resistant sapphire crystal and faceted hour markers crafted for modern elegance.',
-    to: { path: localePath('/products'), query: { category: 'women-watches' } }
-  },
-  {
-    id: 'story-ogival',
-    date: '2026 · SWISS HAUTE HORLOGERIE',
-    image: '/images/op/hero-ceramic-dark.jpg',
-    title: locale.value === 'th'
-      ? 'Ogival 1903 ตำนานปลากระโดดแห่งความโชคดีจากสวิตเซอร์แลนด์ ครบทั้ง 177 รุ่น'
-      : 'Ogival La Chaux-de-Fonds: All 177 Swiss Timepieces Now at Opwatch Thailand',
-    excerpt: locale.value === 'th'
-      ? 'พบกับเรือนเวลาสวิสระดับสูง Ogival ครบทุกรุ่นทางการ ทั้งสเกลเลตัน คามิลเลีย ดาวตก และเพชรแท้ พร้อมใบรับประกันศูนย์ไทยโดย บริษัท อินเตอร์ไทมส์ จำกัด'
-      : 'Explore all 177 official Swiss Ogival skeleton, Camellia, Meteor, and diamond timepieces exclusively warranted in Thailand by Inter Times Co., Ltd.',
-    to: { path: localePath('/brands/ogival') }
+const { data: catalogRes } = await useAsyncData('op-news-catalog', async () => {
+  const [products, site] = await Promise.all([
+    reqFetch<{ items?: any[]; products?: any[] }>('/api/products?limit=500'),
+    reqFetch<any>('/api/site').catch(() => ({ site: { shopeeOnlyCatalog: true } }))
+  ])
+  return {
+    products: products?.items || products?.products || [],
+    shopeeOnlyCatalog: site?.site?.shopeeOnlyCatalog !== false
   }
-])
+})
+
+const editorialStories = computed(() => {
+  const mode = catalogRes.value?.shopeeOnlyCatalog !== false
+  return (catalogRes.value?.products || [])
+    .filter((product: any) => product.status === 'active' && (!mode || product.shopeeLinked === true))
+    .slice(0, 12)
+    .map((product: any) => ({
+      id: `catalog-${product.id || product.slug}`,
+      date: mode ? 'SHOPEE OFFICIAL LISTING' : 'ACTIVE CATALOG PRODUCT',
+      image: product.image || product.images?.[0] || '/images/logos/opwatch-emblem-color.png',
+      title: locale.value === 'en'
+        ? product.nameEn || product.name || product.nameTh || 'OPWatch product'
+        : product.nameTh || product.name || product.nameEn || 'สินค้า OPWatch',
+      excerpt: mode
+        ? (locale.value === 'th' ? 'รายการที่มีลิงก์สินค้า Shopee Official รายชิ้น' : 'Product with a direct Shopee Official item link.')
+        : (locale.value === 'th' ? 'สินค้า active ในแค็ตตาล็อกหน้าร้าน OPWatch' : 'Active product in the OPWatch storefront catalog.'),
+      to: product.slug ? localePath(`/products/${product.slug}`) : localePath('/products')
+    }))
+})
 
 const liveCampaigns = computed(() => campaignsRes.value?.items || campaignsRes.value?.campaigns || [])
 </script>
@@ -69,7 +47,7 @@ const liveCampaigns = computed(() => campaignsRes.value?.items || campaignsRes.v
   <div class="op-news">
     <!-- Hero -->
     <section class="op-news__hero">
-      <img src="/images/op/lifestyle-sport.jpg" alt="Olym Pianus News" class="op-news__hero-img" />
+      <img :src="editorialStories[0]?.image || '/images/logos/opwatch-logo-color.png'" alt="OPWatch product catalogue" class="op-news__hero-img" />
       <div class="op-news__hero-scrim" />
       <div class="container op-news__hero-body">
         <span class="op-news__eyebrow">OLYM PIANUS · JOURNAL</span>
@@ -77,8 +55,8 @@ const liveCampaigns = computed(() => campaignsRes.value?.items || campaignsRes.v
         <p>
           {{
             locale === 'th'
-              ? 'อัปเดตคอลเลกชันใหม่ ข่าวสารกิจกรรม และแคมเปญพิเศษจากบูติก Olym Pianus · Opwatch'
-              : 'Latest releases, horological stories, and official boutique announcements.'
+              ? 'เลือกชมรายการสินค้าและแคมเปญล่าสุดจาก OPWatch Thailand'
+              : 'Browse current OPWatch products and official boutique campaigns.'
           }}
         </p>
       </div>

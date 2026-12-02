@@ -27,6 +27,7 @@ const { data: res } = await useAsyncData(
     if (brandData?.brand) {
       return {
         brand: brandData.brand,
+        shopeeOnlyCatalog: brandData.shopeeOnlyCatalog !== false,
         products: brandData.products || [],
         subcategories: brandData.subcategories || [],
         brandGate: brandData.brandGate || null,
@@ -37,6 +38,7 @@ const { data: res } = await useAsyncData(
     const prodData = await reqFetch<{ items?: any[]; products?: any[] }>(`/api/products?brand=${slug.value}&limit=500`)
     return {
       brand: null,
+      shopeeOnlyCatalog: true,
       products: prodData?.items || prodData?.products || [],
       subcategories: [],
       brandGate: null,
@@ -93,18 +95,16 @@ const availableCategories = computed(() => {
 const brandGate = computed(() => res.value?.brandGate || null)
 const seriesStories = computed<any[]>(() => res.value?.seriesStories || [])
 
-const heroBanner = computed(() => {
-  if (brandGate.value?.banner) return brandGate.value.banner
-  if (slug.value === 'ogival') return '/images/op/hero-ceramic-dark.jpg'
-  if (slug.value === 'olympia-star' || slug.value === 'opwatch') return '/images/op/hero-gold-stones.jpg'
-  return '/images/op/banner-899832ags.jpg'
-})
-
 const brandLogo = computed(() => {
   if (res.value?.brand?.logo) return res.value.brand.logo
   if (slug.value === 'ogival') return '/images/logos/ogival.jpg'
   if (slug.value === 'olympia-star' || slug.value === 'opwatch') return '/images/logos/olympia-star.jpg'
   return '/images/logos/olym-pianus.jpg'
+})
+
+const heroBanner = computed(() => {
+  const product = res.value?.products?.[0]
+  return product?.image || product?.images?.[0] || brandLogo.value || '/images/logos/opwatch-logo-color.png'
 })
 
 const brandTitle = computed(() => {
@@ -119,7 +119,7 @@ const brandTitle = computed(() => {
 })
 
 const brandStory = computed(() => {
-  if (brandGate.value?.summary) return brandGate.value.summary
+  if (!res.value?.shopeeOnlyCatalog && brandGate.value?.summary) return brandGate.value.summary
   const b = res.value?.brand
   if (!b) return ''
   return locale.value === 'en' && (b.storyEn || b.descriptionEn)
@@ -147,7 +147,7 @@ function goPage(p: number) {
         <div class="op-brand__logo-badge">
           <img :src="brandLogo" :alt="brandTitle" class="op-brand__logo-img" />
         </div>
-        <span v-if="brandGate?.heroEyebrow" style="display:block;font-size:11.5px;letter-spacing:0.1em;color:#ffffff;font-weight:700;margin-bottom:6px">
+        <span v-if="!res?.shopeeOnlyCatalog && brandGate?.heroEyebrow" style="display:block;font-size:11.5px;letter-spacing:0.1em;color:#ffffff;font-weight:700;margin-bottom:6px">
           {{ brandGate.heroEyebrow }}
         </span>
         <h1 class="page-title" style="color:#ffffff">
@@ -158,7 +158,7 @@ function goPage(p: number) {
     </section>
 
     <!-- Brand Gate Pavilion & Series Stories Showcase (`หน้ากั้นสำหรับแบรนด์สินค้า` + `มี story ประจำซีรีส์`) -->
-    <section v-if="brandGate?.contentTh || seriesStories.length" class="section" style="background:#ffffff;border-bottom:1px solid #eceff6">
+    <section v-if="!res?.shopeeOnlyCatalog && (brandGate?.contentTh || seriesStories.length)" class="section" style="background:#ffffff;border-bottom:1px solid #eceff6">
       <div class="container">
         <div v-if="brandGate?.contentTh" class="brand-gate-prose" v-html="locale === 'en' && brandGate.contentEn ? brandGate.contentEn : brandGate.contentTh" />
 

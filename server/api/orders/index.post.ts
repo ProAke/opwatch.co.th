@@ -1,6 +1,9 @@
+import { hasShopeeOfficialProductLink } from '../../utils/shopee'
+
 export default defineEventHandler(async (event) => {
   const cfg = getConfig()
   if (!cfg.installed) throw createError({ statusCode: 403, statusMessage: 'install.notInstalled' })
+  const shopeeOnlyCatalog = cfg.site?.shopeeOnlyCatalog !== false
 
   const body = await readBody(event)
   const store = useStore()
@@ -21,6 +24,9 @@ export default defineEventHandler(async (event) => {
     const product = await store.findById('products', productId)
     if (!product) continue
     if (product.status !== 'active') continue
+    if (shopeeOnlyCatalog && !hasShopeeOfficialProductLink(product)) {
+      throw createError({ statusCode: 404, statusMessage: 'Product not found' })
+    }
     const stock = Number(product.stock || 0)
     if (stock < quantity) {
       throw createError({

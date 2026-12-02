@@ -1,4 +1,6 @@
 import { ensureCatalogReady } from '../../utils/seed'
+import { hasShopeeOfficialProductLink } from '../../utils/shopee'
+import { isShopeeOnlyCatalogEnabled } from '../../utils/catalog-visibility'
 
 const LEGACY_SLUG_MAP: Record<string, string> = {
   'ol-m2001': 'olympianus-130-07mk-gl-white',
@@ -79,6 +81,7 @@ function buildVariantLabel(p: Record<string, any>) {
 export default defineEventHandler(async (event) => {
   const rawSlug = String(getRouterParam(event, 'slug') || '').trim().toLowerCase()
   const mappedSlug = LEGACY_SLUG_MAP[rawSlug] || rawSlug
+  const shopeeOnlyCatalog = isShopeeOnlyCatalogEnabled()
   const store = useStore()
   await ensureCatalogReady(store)
 
@@ -86,12 +89,23 @@ export default defineEventHandler(async (event) => {
   if (!product && mappedSlug !== rawSlug) {
     product = await store.findOne('products', { where: { slug: rawSlug } })
   }
-  if (!product) throw createError({ statusCode: 404, statusMessage: 'Product not found' })
+  if (!product || product.status !== 'active' || (shopeeOnlyCatalog && !hasShopeeOfficialProductLink(product))) {
+    throw createError({ statusCode: 404, statusMessage: 'Product not found' })
+  }
 
-  const related = await store.find(
+  const relatedCandidates = await store.find(
     'products',
-    { where: { categoryId: product.categoryId, status: 'active' }, orderBy: 'sortOrder', orderDir: 'asc', limit: 9 }
+    {
+      where: { categoryId: product.categoryId, status: 'active' },
+      orderBy: 'sortOrder',
+      orderDir: 'asc',
+      limit: shopeeOnlyCatalog ? 1000 : 9
+    }
   )
+  const related = (shopeeOnlyCatalog
+    ? relatedCandidates.filter((item) => hasShopeeOfficialProductLink(item))
+    : relatedCandidates
+  ).slice(0, 9)
   const reviews = await store.find(
     'reviews',
     { where: { productId: Number(product.id), status: 'approved' }, orderBy: 'createdAt', orderDir: 'desc' }
@@ -107,6 +121,7 @@ export default defineEventHandler(async (event) => {
     return {
       ...p,
       badges: Array.isArray(p.badges) ? p.badges : [],
+      shopeeLinked: hasShopeeOfficialProductLink(p),
       brand: b,
       brandName: b?.name || (typeof p.brand === 'string' ? p.brand : 'Opwatch'),
       brandSlug: b?.slug || null,
@@ -117,9 +132,22 @@ export default defineEventHandler(async (event) => {
   }
 
   // Build OMEGA-style sibling variations (current watch + exact model family + collection siblings)
-  const allBrandItems = brand
-    ? await store.find('products', { where: { brandId: Number(brand.id), status: 'active' }, orderBy: 'sortOrder', orderDir: 'asc', limit: 250 })
-    : await store.find('products', { where: { status: 'active' }, orderBy: 'sortOrder', orderDir: 'asc', limit: 120 })
+  const allBrandItemsRaw = brand
+    ? await store.find('products', {
+        where: { brandId: Number(brand.id), status: 'active' },
+        orderBy: 'sortOrder',
+        orderDir: 'asc',
+        limit: shopeeOnlyCatalog ? 1000 : 250
+      })
+    : await store.find('products', {
+        where: { status: 'active' },
+        orderBy: 'sortOrder',
+        orderDir: 'asc',
+        limit: shopeeOnlyCatalog ? 1000 : 120
+      })
+  const allBrandItems = shopeeOnlyCatalog
+    ? allBrandItemsRaw.filter((item) => hasShopeeOfficialProductLink(item))
+    : allBrandItemsRaw
 
   const targetModel = extractModelInfo(product)
   const scoredSiblings = allBrandItems

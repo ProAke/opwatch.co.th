@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
   }
   const boolKeys = [
     'chatEnabled', 'giftWrapEnabled', 'giftCardEnabled', 'branchPickupEnabled',
-    'promoHomeEnabled', 'autoImageEnhance', 'requireShopeeSyncPassword'
+    'promoHomeEnabled', 'autoImageEnhance', 'requireShopeeSyncPassword', 'shopeeOnlyCatalog'
   ]
   for (const key of boolKeys) {
     if (body?.site?.[key] !== undefined) site[key] = Boolean(body.site[key])

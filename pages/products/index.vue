@@ -108,7 +108,11 @@ function resetAll() {
   <div class="op-cat">
     <!-- Collections Banner -->
     <section class="op-cat__hero">
-      <img src="/images/op/lifestyle-men.jpg" alt="Olym Pianus Collections" class="op-cat__hero-img" />
+      <img
+        :src="products[0]?.image || products[0]?.images?.[0] || '/images/logos/opwatch-logo-color.png'"
+        :alt="products[0]?.nameTh || products[0]?.name || 'OPWatch Collections'"
+        class="op-cat__hero-img"
+      />
       <div class="op-cat__hero-scrim" />
       <div class="container op-cat__hero-body">
         <span class="op-cat__eyebrow">OLYM PIANUS · OLYMPIA STAR · OGIVAL</span>

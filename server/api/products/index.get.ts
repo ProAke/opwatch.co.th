@@ -1,5 +1,6 @@
 import { ensureCatalogReady } from '../../utils/seed'
 import { hasShopeeOfficialProductLink } from '../../utils/shopee'
+import { isShopeeOnlyCatalogEnabled } from '../../utils/catalog-visibility'
 
 const BRAND_ALIASES: Record<string, string> = {
   olympinus: 'olympianus',
@@ -33,6 +34,7 @@ const CATEGORY_ALIASES: Record<string, string | string[]> = {
 
 export default defineEventHandler(async (event) => {
   const q = getQuery(event)
+  const shopeeOnlyCatalog = isShopeeOnlyCatalogEnabled()
   const store = useStore()
   await ensureCatalogReady(store)
 
@@ -86,7 +88,8 @@ export default defineEventHandler(async (event) => {
     newest: { orderBy: 'createdAt', orderDir: 'desc' },
     created_at_desc: { orderBy: 'createdAt', orderDir: 'desc' }
   }
-  const sort = String(q.sort || 'featured')
+  const requestedSort = String(q.sort || 'featured')
+  const sort = shopeeOnlyCatalog && requestedSort === 'featured' ? 'shopee' : requestedSort
   const order = orderMap[sort] || orderMap.featured
 
   const term = q.q && String(q.q).trim() ? String(q.q).trim() : ''
@@ -103,8 +106,12 @@ export default defineEventHandler(async (event) => {
     items = items.filter((p) => p.featured === true || Number(p.featured) === 1)
   }
 
+  if (shopeeOnlyCatalog) {
+    items = items.filter((p) => hasShopeeOfficialProductLink(p))
+  }
+
   const source = String(q.source || '').trim().toLowerCase()
-  if (source === 'shopee') {
+  if (source === 'shopee' || (!shopeeOnlyCatalog && sort === 'shopee')) {
     items = items.filter((p) => hasShopeeOfficialProductLink(p))
   }
 
@@ -165,7 +172,7 @@ export default defineEventHandler(async (event) => {
       .map(({ p }) => p)
   }
 
-  if (source === 'shopee') {
+  if (shopeeOnlyCatalog || source === 'shopee' || sort === 'shopee') {
     const seenItemIds = new Set<string>()
     items = items.filter((p) => {
       const itemId = String(p.shopeeItemId || '').trim()
