@@ -41,7 +41,7 @@ const isPressRoute = computed(() => {
 })
 
 /* When scrolled or on inner white pages, header uses olympianus.com #ffffff header_color */
-const isLightBar = computed(() => scrolled.value || !isHeroPage.value || collectionsOpen.value || servicesOpen.value || pressOpen.value || searchOpen.value)
+const isLightBar = computed(() => scrolled.value || !isHeroPage.value || collectionsOpen.value || servicesOpen.value || pressOpen.value || searchOpen.value || mobileOpen.value)
 
 function submitSearch() {
   const q = searchQuery.value.trim()
@@ -153,12 +153,19 @@ watch(() => route.fullPath, () => {
     @mouseleave="collectionsOpen = false; servicesOpen = false; pressOpen = false"
   >
     <div class="container op-hdr__row">
-      <!-- Left: Authentic Olym Pianus Crown Shield + Script Logo -->
-      <NuxtLink :to="localePath('/')" class="op-hdr__logo" aria-label="Olym Pianus · Opwatch Home">
-        <OpCrest size="sm" :theme="isLightBar ? 'light' : 'dark'" sublabel="OPWATCH BOUTIQUE" />
-      </NuxtLink>
+      <button
+        type="button"
+        class="op-hdr__menu-trigger"
+        :aria-expanded="mobileOpen"
+        aria-controls="op-mobile-menu"
+        :aria-label="locale === 'th' ? 'เปิดเมนูหลัก' : 'Open main menu'"
+        @click="mobileOpen = !mobileOpen; searchOpen = false"
+      >
+        <span class="op-hdr__menu-icon" aria-hidden="true"><i /><i /><i /></span>
+        <span class="op-hdr__menu-label">{{ locale === 'th' ? 'เมนู' : 'Menu' }}</span>
+      </button>
 
-      <!-- Center: Exact olympianus.com Navigation Structure -->
+      <!-- Left: Primary navigation -->
       <nav class="op-hdr__nav" aria-label="Primary">
         <NuxtLink
           :to="localePath('/about')"
@@ -304,13 +311,18 @@ watch(() => route.fullPath, () => {
         </NuxtLink>
       </nav>
 
+      <!-- Center: Official OPWatch logo -->
+      <NuxtLink :to="localePath('/')" class="op-hdr__logo" aria-label="Olym Pianus · Opwatch Home">
+        <OpCrest size="sm" :theme="isLightBar ? 'light' : 'dark'" sublabel="OPWATCH BOUTIQUE" />
+      </NuxtLink>
+
       <!-- Right: Search + Locale + Account + Shopping Bag -->
       <div class="op-hdr__actions">
         <button
           type="button"
           class="op-hdr__icon"
           :aria-label="t('common.search')"
-          @click="searchOpen = !searchOpen"
+          @click="searchOpen = !searchOpen; mobileOpen = false"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
             <circle cx="11" cy="11" r="7.5" />
@@ -342,15 +354,6 @@ watch(() => route.fullPath, () => {
             <path d="M9 8V6a3 3 0 0 1 6 0v2" stroke-linecap="round" />
           </svg>
           <span v-if="cartCount > 0" class="op-hdr__badge">{{ cartCount }}</span>
-        </button>
-
-        <button
-          type="button"
-          class="op-hdr__burger"
-          aria-label="Menu"
-          @click="mobileOpen = !mobileOpen"
-        >
-          <span /><span /><span />
         </button>
       </div>
     </div>
@@ -420,7 +423,7 @@ watch(() => route.fullPath, () => {
 
     <!-- Mobile Navigation Drawer -->
     <Transition name="fade-drop">
-      <div v-if="mobileOpen" class="op-mobile">
+      <div v-if="mobileOpen" id="op-mobile-menu" class="op-mobile">
         <div class="container stack gap-20">
           <div class="op-mobile__links">
             <NuxtLink :to="localePath('/about')">About</NuxtLink>
@@ -539,19 +542,27 @@ watch(() => route.fullPath, () => {
 .op-hdr__row {
   height: var(--header-h);
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 32px;
+  gap: clamp(12px, 1.8vw, 26px);
 }
 .op-hdr__logo {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
   display: inline-flex;
   align-items: center;
 }
 .op-hdr__nav {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
   display: flex;
+  min-width: 0;
   align-items: center;
-  justify-content: center;
-  gap: clamp(22px, 2.6vw, 40px);
+  justify-content: flex-start;
+  gap: clamp(8px, 1vw, 15px);
+  white-space: nowrap;
 }
 .op-hdr__dropdown-wrap {
   position: relative;
@@ -665,9 +676,9 @@ watch(() => route.fullPath, () => {
 }
 .op-hdr__link {
   font-family: var(--font-roman);
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   padding-block: 10px;
   position: relative;
@@ -714,9 +725,56 @@ watch(() => route.fullPath, () => {
 }
 
 .op-hdr__actions {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: clamp(3px, 0.55vw, 9px);
+  white-space: nowrap;
+}
+.op-hdr__menu-trigger {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+  display: none;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.op-hdr__menu-icon {
+  display: inline-flex;
+  width: 21px;
+  flex-direction: column;
+  gap: 5px;
+}
+.op-hdr__menu-icon i {
+  display: block;
+  width: 100%;
+  height: 1.5px;
+  background: currentColor;
+  transition: transform 0.22s ease, width 0.22s ease;
+}
+.op-hdr__menu-icon i:nth-child(2) {
+  width: 72%;
+}
+.op-hdr__menu-trigger:hover .op-hdr__menu-icon i:nth-child(2) {
+  width: 100%;
+}
+.op-hdr__menu-label {
+  font-family: var(--font-roman);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.op-hdr.is-light .op-hdr__menu-trigger:hover {
+  color: var(--sapphire);
 }
 .op-hdr__icon {
   position: relative;
@@ -753,23 +811,6 @@ watch(() => route.fullPath, () => {
 .op-hdr.is-transparent .op-hdr__badge {
   background: #ffffff;
   color: var(--sapphire);
-}
-
-.op-hdr__burger {
-  display: none;
-  width: 38px;
-  height: 38px;
-  background: transparent;
-  border: 0;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 5px;
-}
-.op-hdr__burger span {
-  width: 21px;
-  height: 1.5px;
-  background: currentColor;
 }
 
 /* Mega Dropdown (#ffffff luxury boutique surface) */
@@ -1088,10 +1129,22 @@ watch(() => route.fullPath, () => {
   transform: translateY(-6px);
 }
 
-@media (max-width: 980px) {
-  .op-hdr__row { grid-template-columns: 1fr auto; }
+@media (max-width: 1280px) {
+  .op-hdr__row {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 12px;
+  }
   .op-hdr__nav { display: none; }
-  .op-hdr__burger { display: inline-flex; }
+  .op-hdr__menu-trigger { display: inline-flex; }
+}
+
+@media (max-width: 980px) {
   .hide-xs { display: none !important; }
+}
+
+@media (max-width: 640px) {
+  .op-hdr__menu-label { display: none; }
+  .op-hdr__menu-icon { width: 20px; }
+  .op-hdr__icon { width: 34px; height: 38px; }
 }
 </style>
